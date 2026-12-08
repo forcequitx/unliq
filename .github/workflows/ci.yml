@@ -1,0 +1,66 @@
+# Runs the type check and every test on each push to main and each pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  typescript:
+    name: TypeScript type check and tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # next-env.d.ts and the route types are generated, not committed; the app's type check includes them.
+      - run: npx next typegen
+        working-directory: app
+      - run: npm run typecheck
+      # The root scripts are plain JavaScript outside every workspace's type check, so their syntax is checked here.
+      - name: Check the root scripts parse
+        run: for script in scripts/*.mjs; do node --check "$script"; done
+      - run: npm test
+
+  program:
+    name: Contract tests (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      # The cache key names the ISO week, so the download step below calls the public mainnet RPC for Jupiter Lend's programs
+      # only on the first run of a week in each cache scope; this step makes no call itself.
+      - name: Name this week's program cache
+        id: week
+        run: echo "key=jupiter-lend-programs-$(date -u +%G-W%V)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        id: programs
+        with:
+          path: tests/fixtures/programs
+          key: ${{ steps.week.outputs.key }}
+      # On a cache miss the programs are downloaded; the market data the download also rewrites is restored, so every run tests the committed copy.
+      - name: Download Jupiter Lend's programs
+        if: steps.programs.outputs.cache-hit != 'true'
+        run: |
+          npm run fetch:fixture
+          git checkout -- tests/fixtures/jupiter-lend-usdc.json
+      - run: npm run test:program
+      # The parity test compares the TypeScript client with these bytes, so the committed copy must match what the tests wrote.
+      - name: Check the instruction vectors are committed
+        run: git diff --exit-code -- tests/fixtures/instruction-vectors.json

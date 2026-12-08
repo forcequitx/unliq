@@ -1,0 +1,14 @@
+# Kept out of the image built by deploy/vps/Dockerfile: local settings and keys, build output and installed packages.
+.git
+.github
+**/node_modules
+**/.next
+**/*.tsbuildinfo
+target
+tests/fixtures
+**/.env
+**/.env.*
+!**/.env.example
+**/*-keypair.json
+**/alerts-store.json
+*.md

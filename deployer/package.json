@@ -1,0 +1,25 @@
+{
+  "name": "unliq-deployer",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "The deployer's one-off commands (init-config, lookup-table, shutdown), signed by the program's upgrade authority, and save-keypair; the permissionless keeper bot is in keeper/",
+  "type": "module",
+  "scripts": {
+    "save-keypair": "tsx src/saveKeypair.ts",
+    "init-config": "tsx --env-file-if-exists=.env src/initConfig.ts",
+    "lookup-table": "tsx --env-file-if-exists=.env src/createLookupTable.ts",
+    "shutdown": "tsx --env-file-if-exists=.env src/shutdown.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@solana-program/address-lookup-table": "0.16.0",
+    "@solana/kit": "^8.6.0",
+    "@unliq/client": "1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3"
+  }
+}

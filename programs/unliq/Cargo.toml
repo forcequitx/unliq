@@ -1,0 +1,27 @@
+[package]
+name = "unliq"
+description = "Shared, yield-earning margin reserve that rescues isolated or cross Phoenix accounts"
+edition.workspace = true
+license.workspace = true
+version.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+no-entrypoint = []
+
+[dependencies]
+bytemuck = { version = "1.20", features = ["derive", "min_const_generics"] }
+phoenix-rise = { git = "https://github.com/Ellipsis-Labs/rise-public", rev = "930d60041906c64eb388d74dfdccb1fe70138db6", default-features = false, features = ["cpi"] }
+phoenix-rise-accounts = { git = "https://github.com/Ellipsis-Labs/rise-public", rev = "930d60041906c64eb388d74dfdccb1fe70138db6", default-features = false }
+pinocchio = "0.9.3"
+pinocchio-associated-token-account = "0.2"
+pinocchio-pubkey = "0.3"
+pinocchio-system = "0.3"
+pinocchio-token = "0.4"
+
+[lints.rust.unexpected_cfgs]
+level = "warn"
+check-cfg = ['cfg(target_os, values("solana"))']

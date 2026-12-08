@@ -1,0 +1,26 @@
+{
+  "name": "@unliq/client",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Instruction builders, account decoders, reserve maths and the transaction sender for the Unliq program",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./node": "./src/node.ts"
+  },
+  "scripts": {
+    "test": "node ../../scripts/vitest.mjs run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@ellipsis-labs/rise": "0.11.1",
+    "@solana/kit": "^8.6.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

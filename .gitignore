@@ -1,0 +1,18 @@
+# Build output, including the program deploy keypair in target/deploy
+target/
+node_modules/
+.next/
+*.tsbuildinfo
+next-env.d.ts
+
+# Mainnet program binaries fetched by scripts/fetch-jupiter-fixture.mjs
+tests/fixtures/programs/
+
+# Local environment and keys
+.env
+.env.*
+!.env.example
+*-keypair.json
+# Telegram chat subscriptions written by alerts/
+alerts-store.json
+alerts-store.json.tmp

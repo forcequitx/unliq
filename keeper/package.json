@@ -1,0 +1,23 @@
+{
+  "name": "unliq-keeper",
+  "version": "1.0.0",
+  "private": true,
+  "license": "MIT",
+  "description": "Permissionless keeper that anyone can run: it arms, rescues, observes, sweeps and locks Unliq units for tips, and the program sends each owner's money only to that owner",
+  "type": "module",
+  "scripts": {
+    "start": "tsx --env-file-if-exists=.env src/main.ts",
+    "test": "node ../scripts/vitest.mjs run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@solana/kit": "^8.6.0",
+    "@unliq/client": "1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.23.15",
+    "typescript": "~5.9.3",
+    "vitest": "^4.1.12"
+  }
+}

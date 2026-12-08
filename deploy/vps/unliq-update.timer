@@ -1,0 +1,10 @@
+# Checks the repository for a new main every two minutes.
+[Unit]
+Description=Check the Unliq repository for changes
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=2min
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,26 @@
+{
+  "name": "unliq",
+  "private": true,
+  "license": "MIT",
+  "workspaces": [
+    "packages/client",
+    "keeper",
+    "deployer",
+    "alerts",
+    "app"
+  ],
+  "scripts": {
+    "test": "npm run test --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "fetch:fixture": "node scripts/fetch-jupiter-fixture.mjs",
+    "build:program": "node scripts/build-program.mjs",
+    "test:program": "node scripts/test-program.mjs",
+    "deploy:program": "node scripts/deploy-program.mjs",
+    "upgrade:program": "node scripts/deploy-program.mjs --upgrade",
+    "close:program": "node scripts/close-program.mjs",
+    "sync-env": "node scripts/sync-env.mjs"
+  },
+  "engines": {
+    "node": ">=22.9"
+  }
+}

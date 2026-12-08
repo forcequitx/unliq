@@ -1,0 +1,76 @@
+# Runs the app's API and the keeper on one server, behind Caddy for HTTPS. Settings and the keeper key stay outside the
+# repository, in /opt/unliq/env and /opt/unliq/secrets (see "Hosting" in the README). Start from the repository root:
+# docker compose --env-file /opt/unliq/env/app.env -f deploy/vps/docker-compose.yml up -d --build
+name: unliq
+
+# Each service keeps at most three 10 MB log files; Docker's default keeps every line for ever.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  api:
+    build:
+      context: ../..
+      dockerfile: deploy/vps/Dockerfile
+      # Read from the file given with --env-file; they are the app's public settings.
+      args:
+        NEXT_PUBLIC_SOLANA_RPC_URL: ${NEXT_PUBLIC_SOLANA_RPC_URL:?set it in /opt/unliq/env/app.env}
+        NEXT_PUBLIC_UNLIQ_PROGRAM_ID: ${NEXT_PUBLIC_UNLIQ_PROGRAM_ID:?set it in /opt/unliq/env/app.env}
+        NEXT_PUBLIC_UNLIQ_LOOKUP_TABLE: ${NEXT_PUBLIC_UNLIQ_LOOKUP_TABLE:-}
+        NEXT_PUBLIC_TELEGRAM_BOT: ${NEXT_PUBLIC_TELEGRAM_BOT:-}
+    image: unliq:latest
+    # /opt/unliq/env/app.env holds the settings of app/.env.example, without UNLIQ_API_ORIGIN and UNLIQ_API_SECRET.
+    env_file: /opt/unliq/env/app.env
+    environment:
+      PORT: "3000"
+    command: npm start --workspace app
+    healthcheck:
+      test: ["CMD", "node", "-e", "require('net').connect(3000, '127.0.0.1').on('connect', () => process.exit(0)).on('error', () => process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+    # Longer than the API's longest read (60 s for history), so a restart lets a running request finish.
+    stop_grace_period: 75s
+    restart: unless-stopped
+    logging: *logging
+
+  keeper:
+    # The image the api service builds.
+    image: unliq:latest
+    depends_on:
+      api:
+        condition: service_started
+    # /opt/unliq/env/keeper.env holds the settings of keeper/.env.example, with KEEPER_KEYPAIR_PATH=/secrets/keeper.json.
+    env_file: /opt/unliq/env/keeper.env
+    volumes:
+      # The keypair file must be readable by user 1000, the image's `node` user, and by no one else.
+      - /opt/unliq/secrets/keeper.json:/secrets/keeper.json:ro
+    command: npm start --workspace keeper
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2
+    depends_on:
+      api:
+        condition: service_healthy
+    # /opt/unliq/env/caddy.env sets API_DOMAIN (the host name that points at this server) and API_SECRET (the website's
+    # UNLIQ_API_SECRET).
+    env_file: /opt/unliq/env/caddy.env
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:

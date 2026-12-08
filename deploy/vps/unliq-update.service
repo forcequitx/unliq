@@ -1,0 +1,9 @@
+# Copy to /etc/systemd/system with unliq-update.timer, then: systemctl enable --now unliq-update.timer
+[Unit]
+Description=Update Unliq from its repository
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/unliq/repo/deploy/vps/update.sh

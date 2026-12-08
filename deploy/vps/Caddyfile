@@ -1,0 +1,14 @@
+# Serves only the app's API over HTTPS (Caddy gets the certificate itself), and only to requests that carry the website's
+# secret, so the server cannot be used around the website. The pages are served by the website's own host.
+{$API_DOMAIN} {
+	@website {
+		path /api/*
+		header X-Unliq-Api-Secret {$API_SECRET}
+	}
+	handle @website {
+		reverse_proxy api:3000
+	}
+	handle {
+		respond 403
+	}
+}
