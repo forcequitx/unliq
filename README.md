@@ -409,10 +409,16 @@ The app can run whole on one host. It can also be split: a website host (such as
 cd /opt/unliq/repo
 docker compose --env-file /opt/unliq/env/app.env -f deploy/vps/docker-compose.yml up -d --build
 
+# Keep the services running: every minute, start any that is missing or stopped and restart any whose health check fails
+cp deploy/vps/unliq-heal.service deploy/vps/unliq-heal.timer /etc/systemd/system/
+systemctl enable --now unliq-heal.timer
+
 # Optional: follow the repository's main branch, checking every two minutes and rebuilding after a change
 cp deploy/vps/unliq-update.service deploy/vps/unliq-update.timer /etc/systemd/system/
 systemctl enable --now unliq-update.timer
 ```
+
+- Every service restarts by itself after a crash and after the server reboots (`restart: unless-stopped`, with Docker enabled at boot). The heal timer adds the cases Docker leaves alone: a service that hangs, and a container that was removed. To stop the services on purpose, disable that timer first: `systemctl disable --now unliq-heal.timer`.
 
 - On the website's host, set the project's root directory to `app`, the three `NEXT_PUBLIC_` settings, `UNLIQ_API_ORIGIN=https://<API_DOMAIN>` and `UNLIQ_API_SECRET=<the server's API_SECRET>`; it needs no `SOLANA_RPC_URL`. The app's `src/proxy.ts` forwards each `/api` request with the secret in a header.
 - Caddy answers only `/api` paths that carry the secret (anything else gets 403), so the server cannot be used around the website. It gets its HTTPS certificate itself, so `API_DOMAIN` must already resolve to the server; use a domain you control, such as an `api.` name with an A record.

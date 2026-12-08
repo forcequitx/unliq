@@ -6,4 +6,5 @@ Wants=network-online.target
 
 [Service]
 Type=oneshot
-ExecStart=/bin/sh /opt/unliq/repo/deploy/vps/update.sh
+# The lock is shared with unliq-heal.service; an update waits for a running check to finish.
+ExecStart=/usr/bin/flock /run/unliq-deploy.lock /bin/sh /opt/unliq/repo/deploy/vps/update.sh

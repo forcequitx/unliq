@@ -1,0 +1,10 @@
+# Checks the services one minute after boot and every minute after that.
+[Unit]
+Description=Check the Unliq services every minute
+
+[Timer]
+OnBootSec=1min
+OnUnitActiveSec=1min
+
+[Install]
+WantedBy=timers.target
