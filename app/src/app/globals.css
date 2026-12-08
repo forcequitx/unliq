@@ -750,6 +750,18 @@ nothing afterwards, even without GPU acceleration. */
   list-style: none;
 }
 
+/** A loading row is still and centred, so its placeholders overflow both edges equally. */
+.marquee-loading .marquee-track {
+  inline-size: 100%;
+  justify-content: center;
+  animation: none;
+}
+
+.marquee-loading .marquee-group {
+  flex: none;
+  padding: 0;
+}
+
 @keyframes marquee {
   to {
     translate: -50% 0;

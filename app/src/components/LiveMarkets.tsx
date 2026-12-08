@@ -9,6 +9,8 @@ import { RetryButton } from "./ButtonParts";
 
 /** Seconds per market for one marquee loop, which keeps the speed near 80 px/s whatever the row length. */
 const SECONDS_PER_MARKET = 2.4;
+/** Placeholders per loading row: at 10rem each (pill and gap) they span 4,800 px, wider than any screen. */
+const SKELETON_PILLS = 30;
 
 function MarketPills({ markets }: { markets: PhoenixMarketInfo[] }) {
   return markets.map((market) => (
@@ -61,14 +63,15 @@ function MarqueeRow({ markets, reverse, label }: { markets: PhoenixMarketInfo[];
 export function LiveMarketList() {
   const { data: markets, isLoading, mutate } = useMarkets();
   if (isLoading) {
-    /** Two still rows of placeholders at the loaded rows' size, so the sections below do not move when the markets arrive. */
+    /** Two still rows of placeholders at the loaded rows' size, so the sections below do not move when the markets arrive. Each row
+    is centred and longer than any screen, so it runs from edge to edge like the loaded rows. */
     return (
       <div className="marquee-stack" role="status" aria-label="Loading Phoenix markets">
         {[0, 1].map((row) => (
-          <div key={row} className="marquee">
+          <div key={row} className="marquee marquee-loading">
             <div className="marquee-track">
               <div className="marquee-group">
-                {Array.from({ length: 8 }, (_, index) => (
+                {Array.from({ length: SKELETON_PILLS }, (_, index) => (
                   <span key={index} className="skeleton market-skeleton" />
                 ))}
               </div>
