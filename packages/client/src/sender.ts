@@ -23,7 +23,7 @@ import {
 
 import { base64AccountData } from "./accounts";
 import { UNLIQ_ERROR_MESSAGES, unliqErrorName, type UnliqErrorName } from "./constants";
-import { decodeConfig } from "./layouts";
+import { decodeConfig, eventsFromLogs, type UnliqEvent } from "./layouts";
 import { configAddress } from "./pda";
 import { simulationBlockhash } from "./risk";
 import { createUnliqRpc, type UnliqRpc } from "./rpc";
@@ -43,8 +43,9 @@ export async function readTreasuryUsdc(rpc: UnliqRpc, programId: Address): Promi
 const COMPUTE_UNIT_LIMIT = 1_400_000;
 const LOADED_ACCOUNTS_LIMIT = 64 * 1024 * 1024;
 
-/** A failed simulation's readable `reason`, and `unliqError` when Unliq itself refused, which the sweep search steers by. */
-type SimulationResult = { ok: true } | { ok: false; reason: string; unliqError: UnliqErrorName | null };
+/** A successful simulation's `events`, the records Unliq would log; a failed one's readable `reason`, and `unliqError` when Unliq
+itself refused, which the sweep search steers by. */
+type SimulationResult = { ok: true; events: UnliqEvent[] } | { ok: false; reason: string; unliqError: UnliqErrorName | null };
 
 /** Builds, signs and size-checks a v1 transaction; the budget lives in the message config. `forSimulation` reuses a cached
 blockhash, which the simulation replaces anyway, so a sweep search's many simulations cost no blockhash request each. */
@@ -83,7 +84,7 @@ export async function simulate(rpc: UnliqRpc, signer: KeyPairSigner, instruction
   const { value } = await rpc
     .simulateTransaction(getBase64EncodedWireTransaction(transaction), { encoding: "base64", commitment: "confirmed", replaceRecentBlockhash: true })
     .send();
-  return value.err ? { ok: false, ...describeError(value.err, value.logs, programId) } : { ok: true };
+  return value.err ? { ok: false, ...describeError(value.err, value.logs, programId) } : { ok: true, events: eventsFromLogs(value.logs ?? [], programId) };
 }
 
 /** What `sendInBatches` needs besides the groups: the Unliq program, the batch size and fee, a label for log lines, and the logger. */

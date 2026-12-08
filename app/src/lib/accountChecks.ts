@@ -1,4 +1,4 @@
-import { SECS_PER_DAY, UNLIQ_PERMISSION_BITS, type PhoenixPermission } from "@unliq/client";
+import { SECS_PER_DAY, UNLIQ_PERMISSION_BITS, USDC, type PhoenixPermission } from "@unliq/client";
 
 import { accountName, formatUsd, formatUsdc } from "./format";
 import type { MarketSession, PhoenixTraderState, RiskTier } from "./phoenixApi";
@@ -50,6 +50,18 @@ export function deriveAccountChecks(state: AppState, phoenix: PhoenixTraderState
       const close = view.risk.score !== null && view.risk.score >= BigInt(armScore);
       checks.push({ id: `unprotected-${view.index}`, tone: close ? "bad" : "warn", title: `${accountName(view.index)} is not protected`, body: `Set a limit on the Positions page so the reserve can top it up before Phoenix liquidates it.${close ? " It is already close to liquidation." : ""}` });
     }
+  }
+
+  /** Rescues and locks move whole USDC (`round_down_to_usdc` in the program), so protection that could add under 1 USDC adds nothing. */
+  for (const view of isOwner ? held : []) {
+    if (view.draws === null || view.draws.best >= USDC) continue;
+    const close = view.risk.score !== null && view.risk.score >= BigInt(armScore);
+    checks.push({
+      id: `too-small-${view.index}`,
+      tone: close ? "bad" : "warn",
+      title: `${accountName(view.index)} cannot be rescued right now`,
+      body: `Unliq could add ${formatUsdc(view.draws.best)} to it, and a rescue moves whole USDC only, so it needs at least 1 USDC. Deposit more on the Reserve page, or raise this account's limit or your weekly loss limit.`,
+    });
   }
 
   const grant = permissionStatus(state);

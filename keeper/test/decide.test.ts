@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { address, type Address } from "@solana/kit";
 import { effectiveTrigger, type Ledger, type Unit } from "@unliq/client";
 
-import { candidateActions, highestWorkingTarget, sweepOutcome, type SweepOutcome, type UnitView } from "../src/decide";
+import { candidateActions, changesNothing, highestWorkingTarget, sweepOutcome, type SweepOutcome, type UnitView } from "../src/decide";
 
 const key: Address = address("11111111111111111111111111111111");
 
@@ -137,6 +137,17 @@ describe("candidateActions", () => {
     const crossWindowDone = unit({ subaccount: 0, drawn: 43_000_000n, windowStartTs: 9_600n, lastSampleTs: 9_940n });
     expect(candidateActions(view({ score: 300n, unit: crossWindowDone }))).toEqual([]);
     expect(candidateActions(view({ score: 300n, unit: crossWindowDone, assets: [] }))).toEqual(["sweep"]);
+  });
+});
+
+describe("changesNothing", () => {
+  it("drops an arm whose simulation logs no arm event, and never drops another action", () => {
+    expect(changesNothing("arm", [])).toBe(true);
+    expect(changesNothing("arm", [{ kind: "observe" }])).toBe(true);
+    expect(changesNothing("arm", [{ kind: "arm" }])).toBe(false);
+    expect(changesNothing("rescue", [])).toBe(false);
+    expect(changesNothing("sweep", [])).toBe(false);
+    expect(changesNothing("lock", [])).toBe(false);
   });
 });
 

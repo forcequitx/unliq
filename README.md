@@ -310,6 +310,7 @@ Each service reads its own file, copied from the `.env.example` beside it. The `
 | `KEEPER_KEYPAIR_PATH` | keeper | The keeper wallet's keypair file (recommended); the wallet pays fees and receives tips. |
 | `KEEPER_PRIVATE_KEY` | keeper | The keeper wallet's private key instead of a file: base58, as wallets export it, or a JSON array. Set one of the two, never both. |
 | `SOLANA_WS_URL`, `KEEPER_INTERVAL_MS`, `KEEPER_PRIORITY_FEE_LAMPORTS` | keeper | Optional: WebSocket URL (the RPC URL with `ws` when unset), poll interval (15 s by default) and total priority fee per transaction (10,000 lamports by default; safety samples pay none). |
+| `KEEPER_HEARTBEAT_PATH` | keeper | Optional: a file the keeper rewrites every check cycle, so a supervisor can restart a keeper that stopped moving. |
 | `AUTHORITY_KEYPAIR_PATH` | deployer | The deploy wallet's keypair file (recommended), read only by the deploy, close and deployer commands. |
 | `AUTHORITY_PRIVATE_KEY` | deployer | The deploy wallet's private key instead of a file: base58, as wallets export it, or a JSON array. Set one of the two, never both. |
 | `UNLIQ_LOOKUP_TABLE` | deployer | The lookup table that shutdown closes. `lookup-table` refuses to create a second one while this holds a live table. |

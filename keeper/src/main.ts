@@ -36,9 +36,10 @@ import {
 } from "@unliq/client";
 import { loadSigner, logLine as log, retryStartup } from "@unliq/client/node";
 import type { Address, Instruction, KeyPairSigner } from "@solana/kit";
+import { writeFileSync } from "node:fs";
 
 import { loadKeeperConfig } from "./config";
-import { candidateActions, highestWorkingTarget, sweepOutcome, type ActionKind, type HeldAsset } from "./decide";
+import { candidateActions, changesNothing, highestWorkingTarget, sweepOutcome, type ActionKind, type HeldAsset } from "./decide";
 
 /** The keeper's setup; the Phoenix venue part is replaced as a whole on each reload. */
 type Context = PhoenixVenue & {
@@ -95,15 +96,35 @@ async function buildAction(context: Context, action: ActionKind, target: KeeperT
   }
 }
 
+/** Rewrites the heartbeat file, when one is set, to show the keeper is still moving: once per startup attempt and per check cycle.
+A supervisor restarts a keeper whose file goes stale (`deploy/vps/docker-compose.yml`); a failed write is only logged. */
+function beat(heartbeatPath: string | null) {
+  if (!heartbeatPath) return;
+  try {
+    writeFileSync(heartbeatPath, new Date().toISOString());
+  } catch (error) {
+    log(`Could not write the heartbeat file ${heartbeatPath}: ${(error as Error).message}`);
+  }
+}
+
 async function main() {
   const config = loadKeeperConfig();
+  const alive = () => beat(config.heartbeatPath);
+  alive();
   const keeper = await loadSigner(config.signer);
   const sender = createSender(config.rpcUrl, config.wsUrl);
-  const venue = await retryStartup("load Phoenix's market setup", () => loadPhoenixVenue(config.rpcUrl, config.programId));
+  const venue = await retryStartup("load Phoenix's market setup", () => {
+    alive();
+    return loadPhoenixVenue(config.rpcUrl, config.programId);
+  });
   const keeperUsdc = await associatedTokenAddress(keeper.address, venue.markets.jupiter.usdcMint);
 
-  const treasuryUsdc = await retryStartup("read Unliq's treasury account", () => readTreasuryUsdc(sender.rpc, config.programId));
+  const treasuryUsdc = await retryStartup("read Unliq's treasury account", () => {
+    alive();
+    return readTreasuryUsdc(sender.rpc, config.programId);
+  });
   await retryStartup("prepare the keeper's USDC account", async () => {
+    alive();
     const keeperUsdcAccount = await sender.rpc.getAccountInfo(keeperUsdc, { encoding: "base64" }).send();
     if (keeperUsdcAccount.value) return;
     log(`Creating the keeper's USDC account ${keeperUsdc}`);
@@ -118,6 +139,7 @@ async function main() {
 
   const send: Send = (instructions, priorityFeeLamports) => sender.send(keeper, instructions, priorityFeeLamports);
   for (;;) {
+    alive();
     let venueSuspect = true;
     try {
       venueSuspect = await checkUnits(context, send);
@@ -148,9 +170,9 @@ async function main() {
 /** One unit's reading for this cycle and the actions it may take, in the order `candidateActions` ranks them. */
 type UnitPlan = { ledger: Ledger; unit: Unit; target: KeeperTarget; assets: HeldAsset[]; score: bigint | null; actions: ActionKind[] };
 
-/** A lock or sweep that failed its simulation, and an arm sent to an armed unit that holds positions (a top-up succeeds even when
-Jupiter Lend can pay nothing out), is not tried again for 5 minutes unless the unit's drawn money changes, so it does not cost a
-simulation, a log line or a fee every cycle. Rescues and first arms never wait. */
+/** A lock or sweep that failed its simulation, and an arm for an armed unit that holds positions (sent, refused, or found to
+change nothing), is not tried again for 5 minutes unless the unit's drawn money changes, so it does not cost a simulation or a
+log line every cycle. Rescues and first arms never wait. */
 const REFUSAL_BACKOFF_MS = 5 * 60_000;
 const refusals = new Map<string, { until: number; drawn: bigint }>();
 
@@ -181,6 +203,11 @@ async function runFirstAction(context: Context, plan: UnitPlan, actions: readonl
     if (!simulation.ok) {
       log(`Skipped ${action} for owner ${ledger.owner}, subaccount ${unit.subaccount}: ${simulation.reason}`);
       if (simulation.unliqError === null) cycle.venueSuspect = true;
+      refuse();
+      continue;
+    }
+    /** Only an armed unit's arm is judged this way: a first arm is always sent, so a cut-off simulation log can never hold one back. */
+    if (unit.armedNeed > 0n && changesNothing(action, simulation.events)) {
       refuse();
       continue;
     }

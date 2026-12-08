@@ -1,4 +1,4 @@
-import { ARM_RELEASE_BAND, PACING_BYPASS_SCORE, RESCUE_PACING_SECS, SAMPLE_GAP_LIMIT_SECS, SAMPLE_SPACING_SECS, SWEEP_PASS_SCORE, weeklyHeadroom, type Ledger, type Unit } from "@unliq/client";
+import { ARM_RELEASE_BAND, PACING_BYPASS_SCORE, RESCUE_PACING_SECS, SAMPLE_GAP_LIMIT_SECS, SAMPLE_SPACING_SECS, SWEEP_PASS_SCORE, weeklyHeadroom, type Ledger, type Unit, type UnliqEvent } from "@unliq/client";
 
 /** A held market's session: `afterHours` alone allows a lock; after hours or reopening, no sample counts as safe. */
 export type HeldAsset = { assetId: number; afterHours: boolean; reopen: boolean };
@@ -70,6 +70,13 @@ export function candidateActions(view: UnitView): ActionKind[] {
     actions.push("lock");
   }
   return actions;
+}
+
+/** Whether a simulated `action` would leave the chain as it is. `arm.rs` logs an arm event whenever the armed need changes or
+money moves, so an arm that would log none (a top-up while Jupiter Lend can release no whole USDC) is not worth its fee; every
+other action changes state or fails. */
+export function changesNothing(action: ActionKind, events: readonly Pick<UnliqEvent, "kind">[]): boolean {
+  return action === "arm" && !events.some((event) => event.kind === "arm");
 }
 
 /** How a simulated sweep at one target leverage turned out: accepted, moving too little, moving too much, or failing for

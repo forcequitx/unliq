@@ -54,6 +54,16 @@ services:
     working_dir: /unliq/keeper
     init: true
     command: node --import tsx src/main.ts
+    environment:
+      KEEPER_HEARTBEAT_PATH: /tmp/keeper-heartbeat
+    # The keeper rewrites its heartbeat file every check cycle. A file untouched for 10 minutes means the keeper is stuck, and
+    # the heal timer then restarts it.
+    healthcheck:
+      test: ["CMD", "node", "-e", "process.exit(Date.now() - require('fs').statSync('/tmp/keeper-heartbeat').mtimeMs < 600000 ? 0 : 1)"]
+      interval: 60s
+      timeout: 5s
+      retries: 2
+      start_period: 60s
     restart: unless-stopped
     logging: *logging
 
