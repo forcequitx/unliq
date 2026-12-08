@@ -49,7 +49,11 @@ services:
     volumes:
       # The keypair file must be readable by user 1000, the image's `node` user, and by no one else.
       - /opt/unliq/secrets/keeper.json:/secrets/keeper.json:ro
-    command: npm start --workspace keeper
+    # Started without npm and without the package script's `.env` option: the settings come from env_file above, and
+    # `init` passes a stop signal straight to the keeper, so stopping it logs no error.
+    working_dir: /unliq/keeper
+    init: true
+    command: node --import tsx src/main.ts
     restart: unless-stopped
     logging: *logging
 
