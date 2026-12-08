@@ -397,20 +397,20 @@ npm run sync-env
 
 ### Hosting the website, the API and the keeper
 
-The app can run whole on one host. It can also be split: a website host (such as Vercel) serves the pages and forwards every `/api` request to a server of your own, which runs the app's API and the keeper from [`deploy/vps`](deploy/vps/). The private `SOLANA_RPC_URL` then stays on your server, and one process paces every RPC read. The browser still calls only the website's own address, so nothing changes for the Content Security Policy and no cross-origin setup is needed.
+The app can run whole on one host, or split: a website host (such as Vercel) serves the pages and forwards every `/api` request to a server of your own, which runs the app's API and the keeper from [`deploy/vps`](deploy/vps/). The private `SOLANA_RPC_URL` then stays on that server.
 
 ```bash
-# On the server (Docker installed), with the repository cloned to /opt/unliq/repo:
-# 1. /opt/unliq/env/app.env    holds the settings of app/.env.example, without UNLIQ_API_ORIGIN and UNLIQ_API_SECRET
-# 2. /opt/unliq/env/keeper.env holds the settings of keeper/.env.example, with KEEPER_KEYPAIR_PATH=/secrets/keeper.json
-# 3. /opt/unliq/env/caddy.env  holds API_DOMAIN=<the host name that points at this server> and API_SECRET=<a long random text>
-# 4. /opt/unliq/secrets/keeper.json is the keeper wallet's keypair file, readable only by user 1000 (the containers' user)
+# On the server (Docker installed), with the repository at /opt/unliq/repo and these files outside it:
+#   /opt/unliq/env/app.env          the settings of app/.env.example, without UNLIQ_API_ORIGIN and UNLIQ_API_SECRET
+#   /opt/unliq/env/keeper.env       the settings of keeper/.env.example, with KEEPER_KEYPAIR_PATH=/secrets/keeper.json
+#   /opt/unliq/env/caddy.env        API_DOMAIN=<a host name that points at this server> and API_SECRET=<a long random text>
+#   /opt/unliq/secrets/keeper.json  the keeper wallet's keypair file, readable only by user 1000 (the containers' user)
 
-# Build the image (the app is built into it) and start the API, the keeper and Caddy (HTTPS on ports 80 and 443)
+# Build the image and start the API, the keeper and Caddy (HTTPS on ports 80 and 443)
 cd /opt/unliq/repo
 docker compose --env-file /opt/unliq/env/app.env -f deploy/vps/docker-compose.yml up -d --build
 
-# Keep the services running: every minute, start any that is missing or stopped and restart any whose health check fails
+# Every minute, start a service that is missing or stopped and restart one whose health check fails
 cp deploy/vps/unliq-heal.service deploy/vps/unliq-heal.timer /etc/systemd/system/
 systemctl enable --now unliq-heal.timer
 
@@ -419,12 +419,10 @@ cp deploy/vps/unliq-update.service deploy/vps/unliq-update.timer /etc/systemd/sy
 systemctl enable --now unliq-update.timer
 ```
 
-- Every service restarts by itself after a crash and after the server reboots (`restart: unless-stopped`, with Docker enabled at boot). The heal timer adds the cases Docker leaves alone: a service that hangs, and a container that was removed. To stop the services on purpose, disable that timer first: `systemctl disable --now unliq-heal.timer`.
-
-- On the website's host, set the project's root directory to `app`, the three `NEXT_PUBLIC_` settings, `UNLIQ_API_ORIGIN=https://<API_DOMAIN>` and `UNLIQ_API_SECRET=<the server's API_SECRET>`; it needs no `SOLANA_RPC_URL`. The app's `src/proxy.ts` forwards each `/api` request with the secret in a header.
-- Caddy answers only `/api` paths that carry the secret (anything else gets 403), so the server cannot be used around the website. It gets its HTTPS certificate itself, so `API_DOMAIN` must already resolve to the server; use a domain you control, such as an `api.` name with an A record.
-- The `NEXT_PUBLIC_` settings in `app.env` are built into the image, so run the `up -d --build` command again after changing them.
-- The keeper's wallet needs SOL for fees and a USDC token account to receive tips.
+- On the website's host, set the project's root directory to `app`, the `NEXT_PUBLIC_` settings, `UNLIQ_API_ORIGIN=https://<API_DOMAIN>` and `UNLIQ_API_SECRET=<the server's API_SECRET>`; it needs no `SOLANA_RPC_URL`.
+- Caddy answers only `/api` requests that carry the secret and gets its HTTPS certificate itself, so `API_DOMAIN` must already point at the server.
+- The `NEXT_PUBLIC_` settings in `app.env` are built into the image, so run the `up -d --build` command again after changing them. To stop the services on purpose, disable `unliq-heal.timer` first.
+- The keeper's wallet needs SOL for fees; the keeper creates its own USDC account for tips.
 
 ## <img src="assets/icons/power.svg" width="24" height="24"> Closing after the hackathon
 

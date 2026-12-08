@@ -1,7 +1,6 @@
 #!/bin/sh
-# Keeps the services running: starts any that is missing or stopped, and restarts any whose health check fails. Docker's
-# restart policy already covers a crash and a reboot; this covers a service that hangs or whose container was removed.
-# Run every minute by unliq-heal.timer.
+# Starts any service that is missing or stopped and restarts any whose health check fails; Docker's restart policy already
+# covers a crash and a reboot. Run every minute by unliq-heal.timer.
 set -eu
 
 cd /opt/unliq/repo
