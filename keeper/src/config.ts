@@ -6,7 +6,7 @@ type KeeperConfig = NetworkSettings & {
   /** The keeper wallet's key: KEEPER_KEYPAIR_PATH (a keypair file) or KEEPER_PRIVATE_KEY (the key itself). */
   signer: SignerSource;
   intervalMs: number;
-  /** KEEPER_HEARTBEAT_PATH: a file the keeper rewrites every cycle so a supervisor can tell it is still running; null when unset. */
+  /** KEEPER_HEARTBEAT_PATH: a file the keeper rewrites as it works so a supervisor can tell it is still running; null when unset. */
   heartbeatPath: string | null;
 };
 

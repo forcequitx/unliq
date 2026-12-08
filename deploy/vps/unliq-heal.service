@@ -6,5 +6,6 @@ Requires=docker.service
 
 [Service]
 Type=oneshot
-# The lock is shared with unliq-update.service, so a check never runs while an update rebuilds the services.
-ExecStart=/usr/bin/flock --nonblock /run/unliq-deploy.lock /bin/sh /opt/unliq/repo/deploy/vps/heal.sh
+# The lock is shared with unliq-update.service, so a check never runs while an update rebuilds the services: it is skipped,
+# which counts as a success, and the next one runs a minute later.
+ExecStart=/usr/bin/flock --nonblock --conflict-exit-code 0 /run/unliq-deploy.lock /bin/sh /opt/unliq/repo/deploy/vps/heal.sh

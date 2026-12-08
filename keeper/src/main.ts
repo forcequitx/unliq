@@ -96,14 +96,20 @@ async function buildAction(context: Context, action: ActionKind, target: KeeperT
   }
 }
 
-/** Rewrites the heartbeat file, when one is set, to show the keeper is still moving: once per startup attempt and per check cycle.
-A supervisor restarts a keeper whose file goes stale (`deploy/vps/docker-compose.yml`); a failed write is only logged. */
+/** Whether the last heartbeat write failed, so a path that cannot be written is logged once, not at every write. */
+let heartbeatFailing = false;
+
+/** Rewrites the heartbeat file, when one is set, to show the keeper is still moving: once per startup attempt, per check cycle and
+per unit checked. A supervisor restarts a keeper whose file goes stale (`deploy/vps/docker-compose.yml`); a failed write is only
+logged, once until a write succeeds again. */
 function beat(heartbeatPath: string | null) {
   if (!heartbeatPath) return;
   try {
     writeFileSync(heartbeatPath, new Date().toISOString());
+    heartbeatFailing = false;
   } catch (error) {
-    log(`Could not write the heartbeat file ${heartbeatPath}: ${(error as Error).message}`);
+    if (!heartbeatFailing) log(`Could not write the heartbeat file ${heartbeatPath}: ${(error as Error).message}`);
+    heartbeatFailing = true;
   }
 }
 
@@ -142,7 +148,7 @@ async function main() {
     alive();
     let venueSuspect = true;
     try {
-      venueSuspect = await checkUnits(context, send);
+      venueSuspect = await checkUnits(context, send, alive);
     } catch (error) {
       log(`Check cycle failed and will run again: ${(error as Error).message}`);
     }
@@ -232,8 +238,9 @@ async function runFirstAction(context: Context, plan: UnitPlan, actions: readonl
 }
 
 /** One check cycle, at most one action per unit. A unit that needs a rescue gets it as soon as it is read; every other action
-waits until all units are read, so no rescue waits behind another unit's sweep search. Returns whether to reload the market setup. */
-async function checkUnits(context: Context, send: Send): Promise<boolean> {
+waits until all units are read, so no rescue waits behind another unit's sweep search. `alive` is called before each unit's read
+and each unit's actions, so a long cycle still shows progress. Returns whether to reload the market setup. */
+async function checkUnits(context: Context, send: Send, alive: () => void): Promise<boolean> {
   const programId = context.markets.programId;
   const [live, ledgerAccounts, unitAccounts] = await Promise.all([
     livePerpAssets(context.rpc, context.markets.phoenix.perpAssetMap),
@@ -259,6 +266,7 @@ async function checkUnits(context: Context, send: Send): Promise<boolean> {
   for (const [index, unit] of units.entries()) {
     const ledger = ledgers.get(unit.ledger);
     if (!ledger) continue;
+    alive();
     try {
       /** The keeper needs the score and held assets, not liquidation prices, so it skips their simulations. */
       const risk = await readSubaccountRisk(context.phoenix, context.rpc, unit.trader, lookup, read[ledgerList.length + index]?.data ?? null, false);
@@ -277,6 +285,7 @@ async function checkUnits(context: Context, send: Send): Promise<boolean> {
     }
   }
   for (const plan of deferred) {
+    alive();
     try {
       await runFirstAction(context, plan, plan.actions, cycle, send);
     } catch (error) {

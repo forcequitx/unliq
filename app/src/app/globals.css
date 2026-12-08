@@ -805,6 +805,19 @@ nothing afterwards, even without GPU acceleration. */
   .marquee-group[aria-hidden="true"] {
     display: none;
   }
+
+  /** A loading row starts where the loaded strip starts and does not scroll, since its placeholders hold nothing to swipe to. */
+  .marquee-loading {
+    overflow: hidden;
+  }
+
+  .marquee-loading .marquee-track {
+    justify-content: flex-start;
+  }
+
+  .marquee-loading .marquee-group {
+    padding-inline: var(--space);
+  }
 }
 
 /** Sections */

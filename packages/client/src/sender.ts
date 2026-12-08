@@ -43,9 +43,17 @@ export async function readTreasuryUsdc(rpc: UnliqRpc, programId: Address): Promi
 const COMPUTE_UNIT_LIMIT = 1_400_000;
 const LOADED_ACCOUNTS_LIMIT = 64 * 1024 * 1024;
 
-/** A successful simulation's `events`, the records Unliq would log; a failed one's readable `reason`, and `unliqError` when Unliq
-itself refused, which the sweep search steers by. */
-type SimulationResult = { ok: true; events: UnliqEvent[] } | { ok: false; reason: string; unliqError: UnliqErrorName | null };
+/** A successful simulation's `events`, the records Unliq would log (see `simulatedEvents`); a failed one's readable `reason`, and
+`unliqError` when Unliq itself refused, which the sweep search steers by. */
+type SimulationResult = { ok: true; events: UnliqEvent[] | null } | { ok: false; reason: string; unliqError: UnliqErrorName | null };
+
+/** The line the runtime ends a transaction's log with once it passes its size limit; every later line, events included, is dropped. */
+const LOG_TRUNCATED = "Log truncated";
+
+/** Unliq's events in a simulation's `logs`, or null when the log is missing or cut off, so an event's absence proves nothing. */
+export function simulatedEvents(logs: readonly string[] | null, programId: Address): UnliqEvent[] | null {
+  return logs && !logs.includes(LOG_TRUNCATED) ? eventsFromLogs(logs, programId) : null;
+}
 
 /** Builds, signs and size-checks a v1 transaction; the budget lives in the message config. `forSimulation` reuses a cached
 blockhash, which the simulation replaces anyway, so a sweep search's many simulations cost no blockhash request each. */
@@ -84,7 +92,7 @@ export async function simulate(rpc: UnliqRpc, signer: KeyPairSigner, instruction
   const { value } = await rpc
     .simulateTransaction(getBase64EncodedWireTransaction(transaction), { encoding: "base64", commitment: "confirmed", replaceRecentBlockhash: true })
     .send();
-  return value.err ? { ok: false, ...describeError(value.err, value.logs, programId) } : { ok: true, events: eventsFromLogs(value.logs ?? [], programId) };
+  return value.err ? { ok: false, ...describeError(value.err, value.logs, programId) } : { ok: true, events: simulatedEvents(value.logs, programId) };
 }
 
 /** What `sendInBatches` needs besides the groups: the Unliq program, the batch size and fee, a label for log lines, and the logger. */

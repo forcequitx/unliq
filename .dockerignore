@@ -11,4 +11,5 @@ tests/fixtures
 !**/.env.example
 **/*-keypair.json
 **/alerts-store.json
+**/alerts-store.json.tmp
 *.md

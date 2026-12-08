@@ -97,7 +97,7 @@ Each event is one 88-byte record logged with `sol_log_data` as two fields: the A
 
 ## Errors
 
-Every Unliq failure is returned as `Custom(code)`; codes are fixed and new ones are appended ([`src/error.rs`](src/error.rs)). An account list that is too short returns the built-in `NotEnoughAccountKeys`. An error raised inside Phoenix, Ember or Jupiter keeps that program's own code.
+Unliq's own checks fail with `Custom(code)`; codes are fixed and new ones are appended ([`src/error.rs`](src/error.rs)). An account list that is too short returns the built-in `NotEnoughAccountKeys`, and a token-account slot holding an account of another size or owner returns the built-in `InvalidAccountData`. An error raised inside Phoenix, Ember or Jupiter keeps that program's own code.
 
 <details>
 <summary>All 42 codes</summary>

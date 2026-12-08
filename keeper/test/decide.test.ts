@@ -149,6 +149,10 @@ describe("changesNothing", () => {
     expect(changesNothing("sweep", [])).toBe(false);
     expect(changesNothing("lock", [])).toBe(false);
   });
+
+  it("keeps an arm whose simulation log is missing or cut off, since the event may have been dropped", () => {
+    expect(changesNothing("arm", null)).toBe(false);
+  });
 });
 
 describe("highestWorkingTarget", () => {

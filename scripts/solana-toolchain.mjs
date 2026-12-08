@@ -249,6 +249,7 @@ export function startToolchain({ writable = false, authority, env = {}, relayMax
   process.once("exit", stop);
   for (const [signal, code] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) {
     process.once(signal, () => {
+      activeStatus?.clear();
       stop();
       process.exit(code);
     });
@@ -262,16 +263,15 @@ export function startToolchain({ writable = false, authority, env = {}, relayMax
   });
   const mask = (text) => forms.reduce((masked, [key, form]) => masked.replaceAll(form, `$${key}`), text);
 
-  /** Runs bash `command` in the container. `quiet` returns its output instead of showing it; `masked` shows it after it ends, with
-  `env` values masked, for a command whose errors may print the RPC URL. `stdout` alone is what figures are parsed from. */
-  const run = (command, { quiet = false, masked = false } = {}) => {
+  /** Runs bash `command` in the container. `quiet` returns its output, with `env` values masked, instead of showing it. `stdout`
+  alone is what figures are parsed from. */
+  const run = (command, { quiet = false } = {}) => {
     const result = spawnSync("docker", ["exec", name, "bash", "-c", `set -euo pipefail; export PATH=${AGAVE_BIN}:$PATH; ${command}`], {
       encoding: "utf8",
-      stdio: quiet || masked ? "pipe" : "inherit",
+      stdio: quiet ? "pipe" : "inherit",
     });
     const stdout = mask((result.stdout ?? "").trim());
     const output = mask([result.stdout, result.stderr].map((text) => (text ?? "").trim()).filter(Boolean).join("\n"));
-    if (masked && output) console.log(output);
     return { ok: result.status === 0, output, stdout };
   };
   /** As `run` with `quiet`, without blocking this process, so a status line keeps moving while the command runs. */

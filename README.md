@@ -310,7 +310,7 @@ Each service reads its own file, copied from the `.env.example` beside it. The `
 | `KEEPER_KEYPAIR_PATH` | keeper | The keeper wallet's keypair file (recommended); the wallet pays fees and receives tips. |
 | `KEEPER_PRIVATE_KEY` | keeper | The keeper wallet's private key instead of a file: base58, as wallets export it, or a JSON array. Set one of the two, never both. |
 | `SOLANA_WS_URL`, `KEEPER_INTERVAL_MS`, `KEEPER_PRIORITY_FEE_LAMPORTS` | keeper | Optional: WebSocket URL (the RPC URL with `ws` when unset), poll interval (15 s by default) and total priority fee per transaction (10,000 lamports by default; safety samples pay none). |
-| `KEEPER_HEARTBEAT_PATH` | keeper | Optional: a file the keeper rewrites every check cycle, so a supervisor can restart a keeper that stopped moving. |
+| `KEEPER_HEARTBEAT_PATH` | keeper | Optional: a file the keeper rewrites as it works, so a supervisor can restart a keeper that stopped moving. |
 | `AUTHORITY_KEYPAIR_PATH` | deployer | The deploy wallet's keypair file (recommended), read only by the deploy, close and deployer commands. |
 | `AUTHORITY_PRIVATE_KEY` | deployer | The deploy wallet's private key instead of a file: base58, as wallets export it, or a JSON array. Set one of the two, never both. |
 | `UNLIQ_LOOKUP_TABLE` | deployer | The lookup table that shutdown closes. `lookup-table` refuses to create a second one while this holds a live table. |
@@ -343,7 +343,7 @@ npm run save-keypair --workspace deployer
 cp deployer/.env.example deployer/.env
 
 # 3. Build, then deploy for the first time: it shows the rent and asks before deploying, then writes the program ID to
-#    every env file that needs it. It refuses a program that is already deployed; change that one with npm run upgrade:program
+#    every env file that needs it
 npm run build:program
 npm run deploy:program
 
@@ -354,19 +354,16 @@ npm run init-config --workspace deployer
 npm run lookup-table --workspace deployer
 ```
 
-- The deploy refuses a build older than the source and a program that is already deployed, changing nothing. For a deployed program it prints the upgrade command and the `npm run sync-env -- UNLIQ_PROGRAM_ID=<address>` command that points every env file at it; for a closed one it says how to get a new address.
-- It also refuses a wallet that cannot pay the program rent plus 0.05 SOL for fees. The rent is paid once: the upload buffer holds it during the upload, then the deploy moves it into the program. The deploy prints the rent as read from the network and never passes `--final`.
-- If an upload stops part-way, its buffer keeps what was written: run the same command again to continue it, or `npm run close:program -- --buffers` to return its rent. The buffer's key is kept in `target/deploy/unliq-buffer-keypair.json` until the deploy succeeds.
-- The upload's RPC requests go through a pacing relay (`scripts/rpc-relay.mjs`) at no more than `DEPLOYER_RPC_MAX_RPS` a second, so a rate-limited RPC does not refuse them. At 5 a second the upload takes about a minute.
-- While they work, the deploy, upgrade and close commands show one status line: the current step, the time it has taken and, during the upload, how many writes the relay has sent.
-- A keypair file outside the repository is safer: `AUTHORITY_PRIVATE_KEY` keeps the key in plain text in the git-ignored `deployer/.env`. Either way the key never appears in a command line or log. A keypair file is mounted read-only into the container; a key from `AUTHORITY_PRIVATE_KEY` reaches it on standard input and stays in memory only.
+- The deploy refuses a build older than the source and a wallet that cannot pay the program rent plus 0.05 SOL for fees. The rent is paid once: the upload buffer holds it during the upload, then the deploy moves it into the program.
+- A stopped upload continues only while its buffer's key, `target/deploy/unliq-buffer-keypair.json`, is kept; the deploy deletes it once it succeeds.
+- A keypair file outside the repository is safer: `AUTHORITY_PRIVATE_KEY` keeps the key in plain text in the git-ignored `deployer/.env`. Either way the key never appears in a command line or log.
 
 ### Upgrading the deployed program
 
 After a change to the program, build it and replace the deployed code at the same address. Users' reserves, units and settings stay as they are, since every account keeps its layout.
 
 ```bash
-# 1. Build the changed program; the address stays the one in target/deploy/unliq-keypair.json
+# 1. Build the changed program
 npm run build:program
 
 # 2. Replace the deployed code: it shows the cost and asks first; init-config and lookup-table are not run again
@@ -374,12 +371,12 @@ npm run upgrade:program
 ```
 
 - The upgrade finds the program from `target/deploy/unliq-keypair.json`, or from `UNLIQ_PROGRAM_ID` when that file is gone, and refuses when the program answers to another upgrade authority than your wallet.
-- Your wallet needs the program rent for the upload buffer plus 0.05 SOL for fees, and the extra rent below when the program must grow. The buffer's rent comes back to your wallet when the upgrade finishes. If the new build is larger than the space the program has, that space grows by the missing bytes and by at least 10,240 bytes (Solana's minimum extension); the upgrade prints the most this can cost, read from the network, and that rent stays in the program until `npm run close:program` returns it.
-- It uses the same pacing relay and the same resumable upload buffer as the first deploy, and shows the cost and asks before it changes anything. An upload buffer left by an older build is closed once you confirm, and its rent returns to your wallet.
+- Your wallet needs the program rent for the upload buffer plus 0.05 SOL for fees; the buffer's rent comes back when the upgrade finishes. If the new build is larger than the space the program has, that space grows by the missing bytes, or by 10,240 bytes (Solana's minimum extension) when fewer are missing. Your wallet pays the rent of that growth, which stays in the program until `npm run close:program` returns it.
+- An upload buffer left by an older build is closed once you confirm a deploy or an upgrade, and its rent returns to your wallet.
 
 ### Copying the settings to every service
 
-`deployer/.env` is the main settings file. `npm run deploy:program` and `npm run lookup-table --workspace deployer` save their new address there, then copy the deployment's settings to the other env files. If that copy fails after a successful deploy, the command exits with an error and prints the `sync-env` command to run; it never needs a second deploy. Run the copy yourself after editing `deployer/.env` by hand:
+`deployer/.env` is the main settings file. `npm run deploy:program` and `npm run lookup-table --workspace deployer` save their new address there, then copy the deployment's settings to the other env files. Run the copy yourself after editing `deployer/.env` by hand:
 
 ```bash
 npm run sync-env
@@ -393,19 +390,20 @@ npm run sync-env
 
 - The app's file is `app/.env.local`, or `app/.env` when only that one exists. A missing file is created from its `.env.example`.
 - Other lines are left as they are, and an empty setting in `deployer/.env` is not copied. The app's browser RPC (`NEXT_PUBLIC_SOLANA_RPC_URL`) is never touched: it needs its own browser-safe key.
-- The command prints which settings it set, never their values. Restart the app afterwards so it reads them.
+- Restart the app afterwards so it reads the new settings.
 
 ### Hosting the website, the API and the keeper
 
 The app can run whole on one host, or split: a website host (such as Vercel) serves the pages and forwards every `/api` request to a server of your own, which runs the app's API and the keeper from [`deploy/vps`](deploy/vps/). The private `SOLANA_RPC_URL` then stays on that server.
 
-```bash
-# On the server (Docker installed), with the repository at /opt/unliq/repo and these files outside it:
-#   /opt/unliq/env/app.env          the settings of app/.env.example, without UNLIQ_API_ORIGIN and UNLIQ_API_SECRET
-#   /opt/unliq/env/keeper.env       the settings of keeper/.env.example, with KEEPER_KEYPAIR_PATH=/secrets/keeper.json
-#   /opt/unliq/env/caddy.env        API_DOMAIN=<a host name that points at this server> and API_SECRET=<a long random text>
-#   /opt/unliq/secrets/keeper.json  the keeper wallet's keypair file, readable only by user 1000 (the containers' user)
+The server needs Docker, a git clone of the repository at `/opt/unliq/repo`, and these files outside it:
 
+- `/opt/unliq/env/app.env`: the settings of `app/.env.example`, without `UNLIQ_API_ORIGIN` and `UNLIQ_API_SECRET`.
+- `/opt/unliq/env/keeper.env`: the settings of `keeper/.env.example`, with `KEEPER_KEYPAIR_PATH=/secrets/keeper.json`.
+- `/opt/unliq/env/caddy.env`: `API_DOMAIN=<a host name that points at this server>` and `API_SECRET=<a long random text>`.
+- `/opt/unliq/secrets/keeper.json`: the keeper wallet's keypair file, readable only by user 1000 (the image's `node` user).
+
+```bash
 # Build the image and start the API, the keeper and Caddy (HTTPS on ports 80 and 443)
 cd /opt/unliq/repo
 docker compose --env-file /opt/unliq/env/app.env -f deploy/vps/docker-compose.yml up -d --build
@@ -447,9 +445,9 @@ flowchart LR
     G --> P[npm run close:program]
 ```
 
-- **Shutdown** redeems each owner's Jupiter shares, unwraps their Phoenix tokens and pays fees owed. The rest goes to the owner's USDC account, created from the ledger's rent if missing, so the deployer pays only fees. Money and rent go only to the owner. Run it again after a failed batch.
-- **The config** closes only once no unit or ledger is left. If a ledger cannot close for a reason outside Unliq (say Jupiter stops withdrawals for good), `npm run shutdown --workspace deployer -- --force` closes the lookup table and config anyway; those owners' accounts stay locked once the program closes.
-- **The program** close refuses while the config exists and asks first. A closed program address can never be deployed again. It finds the program from `target/deploy/unliq-keypair.json`, or from `UNLIQ_PROGRAM_ID` when that file is gone, and refuses when the two differ.
+- **Shutdown** redeems each owner's Jupiter shares, unwraps their Phoenix tokens and pays fees owed. The rest goes to the owner's USDC account, created from the ledger's rent if missing, so the deployer pays only fees. Money and rent go only to the owner.
+- **The config:** if a ledger cannot close for a reason outside Unliq (say Jupiter stops withdrawals for good), `npm run shutdown --workspace deployer -- --force` closes the lookup table and config anyway; those owners' accounts stay locked once the program closes.
+- **The program** close finds the program from `target/deploy/unliq-keypair.json`, or from `UNLIQ_PROGRAM_ID` when that file is gone, and refuses when the two differ.
 
 > [!NOTE]
 > Each user's Phoenix permission account is owned by Phoenix's program, so Unliq's shutdown does not close it; its rent stays there. The treasury USDC account is the authority's own and can be emptied and closed from its wallet.

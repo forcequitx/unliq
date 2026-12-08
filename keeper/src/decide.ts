@@ -74,9 +74,9 @@ export function candidateActions(view: UnitView): ActionKind[] {
 
 /** Whether a simulated `action` would leave the chain as it is. `arm.rs` logs an arm event whenever the armed need changes or
 money moves, so an arm that would log none (a top-up while Jupiter Lend can release no whole USDC) is not worth its fee; every
-other action changes state or fails. */
-export function changesNothing(action: ActionKind, events: readonly Pick<UnliqEvent, "kind">[]): boolean {
-  return action === "arm" && !events.some((event) => event.kind === "arm");
+other action changes state or fails. Null `events` (a missing or cut-off log) prove nothing, so the action counts as a change. */
+export function changesNothing(action: ActionKind, events: readonly Pick<UnliqEvent, "kind">[] | null): boolean {
+  return action === "arm" && events !== null && !events.some((event) => event.kind === "arm");
 }
 
 /** How a simulated sweep at one target leverage turned out: accepted, moving too little, moving too much, or failing for

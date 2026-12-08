@@ -95,15 +95,16 @@ async function forward(job) {
     }, delay);
     return;
   }
-  const text = response ? await response.text().catch(() => UNREACHABLE) : UNREACHABLE;
+  /** An answer whose body cannot be read counts as unreachable, so it goes back as HTTP 502 and never with the RPC's own 200. */
+  const text = response ? await response.text().catch(() => null) : null;
   if (job.cancelled) return;
-  if (job.lane === sends && response?.ok && !/"error"\s*:/.test(text)) {
+  if (job.lane === sends && response?.ok && text !== null && !/"error"\s*:/.test(text)) {
     const transaction = /"params"\s*:\s*\[\s*"([^"]+)"/.exec(job.body.toString())?.[1];
     if (acceptedTransactions.has(transaction)) repeatedSends += 1;
     else acceptedTransactions.add(transaction);
   }
-  job.res.writeHead(response ? response.status : 502, { "content-type": "application/json" });
-  job.res.end(text);
+  job.res.writeHead(text === null ? 502 : response.status, { "content-type": "application/json" });
+  job.res.end(text ?? UNREACHABLE);
 }
 
 createServer((request, res) => {

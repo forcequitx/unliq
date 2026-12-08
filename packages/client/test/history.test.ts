@@ -2,6 +2,7 @@ import { address, type Address } from "@solana/kit";
 import { describe, expect, it } from "vitest";
 
 import { SECS_PER_DAY, eventsCsv, ledgerHistory, weeklyReport, type LedgerEventRecord, type UnliqEvent } from "../src";
+import { simulatedEvents } from "../src/sender";
 
 const owner: Address = address("11111111111111111111111111111111");
 const event = (kind: UnliqEvent["kind"], fields: Partial<UnliqEvent> = {}): UnliqEvent => ({
@@ -113,6 +114,14 @@ describe("ledgerHistory", () => {
     };
     const history = await ledgerHistory(rpc as never, owner, { programId: program, owner, maxSignatures: 10 });
     expect(history.records.map((item) => item.event.amount)).toEqual([1n]);
+  });
+
+  it("reads a simulation's events only from a log that is present and not cut off", () => {
+    const logs = unliqLog(event("rescue", { amount: 1n }));
+    expect(simulatedEvents(logs, program)?.map((item) => item.amount)).toEqual([1n]);
+    expect(simulatedEvents([`Program ${program} invoke [1]`, `Program ${program} success`], program)).toEqual([]);
+    expect(simulatedEvents([`Program ${program} invoke [1]`, "Log truncated"], program)).toBeNull();
+    expect(simulatedEvents(null, program)).toBeNull();
   });
 
   /** A fake RPC over `count` transactions, one every 60 s, newest first, each holding one rescue event. */

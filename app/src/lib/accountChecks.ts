@@ -60,7 +60,7 @@ export function deriveAccountChecks(state: AppState, phoenix: PhoenixTraderState
       id: `too-small-${view.index}`,
       tone: close ? "bad" : "warn",
       title: `${accountName(view.index)} cannot be rescued right now`,
-      body: `Unliq could add ${formatUsdc(view.draws.best)} to it, and a rescue moves whole USDC only, so it needs at least 1 USDC. Deposit more on the Reserve page, or raise this account's limit or your weekly loss limit.`,
+      body: "Unliq cannot add a whole USDC to it right now, and a rescue moves whole USDC only. Deposit more on the Reserve page, or raise this account's limit or your weekly loss limit.",
     });
   }
 

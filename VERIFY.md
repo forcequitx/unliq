@@ -88,7 +88,7 @@ npm test --workspace packages/client
 **8. The demo follows the program's rules with no real money**
 
 > **Code:** [`demo.ts`](app/src/lib/demo.ts)<br>
-> **Look for:** `demo.ts` imports `score`, `rescueAmount`, `effectiveTrigger` and the program's constants from `@unliq/client` instead of keeping copies. Its only other imports are `./format` (a USDC formatter) and `./terms` (product figures); none is a wallet, RPC or Phoenix reader.<br>
+> **Look for:** `demo.ts` imports `score`, `rescueAmount`, `effectiveTrigger`, `formatUsdc` and the program's constants from `@unliq/client` instead of keeping copies. Its only other imports are `./format` (a USDC formatter) and `./terms` (product figures); none is a wallet, RPC or Phoenix reader.<br>
 > **Test:** [`app/test/demo.test.ts`](app/test/demo.test.ts)
 
 ```bash
@@ -124,7 +124,7 @@ git log --reverse --format="%ad %s" --date=short
 **12. The alert bot warns before liquidation and sends a weekly report, and the app exports the reserve's history as CSV**
 
 > **Code:** [`levels.ts`](alerts/src/levels.ts), [`main.ts`](alerts/src/main.ts), [`history.ts`](packages/client/src/history.ts), [`route.ts`](app/src/app/api/export/route.ts)<br>
-> **Look for:** `ALERT_LEVELS` sends Watch at score 700, Danger at 850 and Critical at 950 (Phoenix liquidates at 1000); `nextLevel` alerts each level once and keeps it until the score falls 50 below. Once each UTC week, `sendWeeklyReports` (on its own loop, `reportWeekly`) sends each chat a report for every watched wallet with an Unliq reserve, built by `ledgerHistory` from the program's event logs. A sent report is saved at once, so it is never sent twice; a failed one is retried on the next pass. `/api/export` returns `eventsCsv` of the same history as a `text/csv` download.<br>
+> **Look for:** `ALERT_LEVELS` sends Watch at score 700, Danger at 850 and Critical at 950 (Phoenix liquidates at 1000); `nextLevel` alerts each level once and keeps it until the score falls more than 50 below. Once each UTC week, `sendWeeklyReports` (on its own loop, `reportWeekly`) sends each chat a report for every watched wallet with an Unliq reserve, built by `ledgerHistory` from the program's event logs. A sent report is saved at once, so it is never sent twice; a failed one is retried on the next pass. `/api/export` returns `eventsCsv` of the same history as a `text/csv` download.<br>
 > **Test:** [`levels.test.ts`](alerts/test/levels.test.ts), [`messages.test.ts`](alerts/test/messages.test.ts) and [`store.test.ts`](alerts/test/store.test.ts) for the levels, messages and UTC week; [`history.test.ts`](packages/client/test/history.test.ts) for the weekly sums and CSV rows.
 
 ```bash

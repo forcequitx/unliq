@@ -37,12 +37,18 @@ function contentSecurityPolicy(nonce: string): string {
 const API_SECRET_HEADER = "x-unliq-api-secret";
 
 /** Sends an `/api` request to the server at `UNLIQ_API_ORIGIN` with the shared secret, replacing any value the caller sent; with
-no origin set, this deployment's own route handlers answer it. */
+no origin set, this deployment's own route handlers answer it. An origin that is no HTTP(S) URL, or one set without
+`UNLIQ_API_SECRET`, is logged and answered with a 500, since that server would refuse every request. */
 function forwardApi(request: NextRequest): NextResponse {
   const origin = process.env.UNLIQ_API_ORIGIN;
   if (!origin) return NextResponse.next();
+  const secret = process.env.UNLIQ_API_SECRET;
+  if (!secret || !URL.canParse(origin) || !/^https?:$/.test(new URL(origin).protocol)) {
+    console.error("Forwarding an /api request failed: UNLIQ_API_ORIGIN must be an http(s) URL and UNLIQ_API_SECRET must be set.");
+    return NextResponse.json({ error: "This site's data server is not set up correctly, so nothing can be read right now." }, { status: 500, headers: { "cache-control": "no-store" } });
+  }
   const headers = new Headers(request.headers);
-  headers.set(API_SECRET_HEADER, process.env.UNLIQ_API_SECRET ?? "");
+  headers.set(API_SECRET_HEADER, secret);
   return NextResponse.rewrite(new URL(`${request.nextUrl.pathname}${request.nextUrl.search}`, origin), { request: { headers } });
 }
 
